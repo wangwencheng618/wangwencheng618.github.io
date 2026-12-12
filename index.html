@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b2a4a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="远程呼叫">
+<title>班务大屏 · 远程呼叫</title>
+<!-- 公网独立站点：默认配置内联，脱离教室电脑也能连公网中转；若部署目录带 runtime-config.js 则以它覆盖 -->
+<script>
+window.CLASSBOARD_CONFIG={publicMobileBase:"",mobileBase:"",sharecode:"PTGJWC5ADO",wsOrigin:"wss://banwu-daping.app.workbuddy.host",publicSite:true};
+window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG;
+</script>
+<script src="runtime-config.js" onerror="window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG"></script>
+<style>
+  :root{--bg:#0b1c2e;--ink:#eaf3ff;--sub:#8fb0cf;--accent:#2f9bf6;--ok:#25c08a;--warn:#ffb020;--bad:#ff5a5f}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--ink);background:radial-gradient(120% 80% at 50% 0%,#16456f 0%,#0b1c2e 62%,#08131f 100%);
+    display:flex;flex-direction:column;align-items:center;padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+    user-select:none;overflow:hidden;
+  }
+  .brand{font-size:13px;letter-spacing:2px;color:var(--sub);margin-top:4px}
+  h1{font-size:23px;margin:10px 0 2px;font-weight:800;letter-spacing:.5px}
+  .sub{color:var(--sub);font-size:13px;margin:0 0 16px;text-align:center;line-height:1.6;max-width:340px}
+  .card{width:100%;max-width:420px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:18px;backdrop-filter:blur(8px)}
+  label{display:block;font-size:13px;color:var(--sub);margin-bottom:8px}
+  input{
+    width:100%;height:62px;border-radius:14px;border:1px solid rgba(255,255,255,.16);
+    background:rgba(0,0,0,.24);color:#fff;font-size:26px;letter-spacing:8px;text-align:center;
+    font-weight:800;text-transform:uppercase;outline:none;font-family:inherit;
+  }
+  input::placeholder{letter-spacing:2px;font-size:15px;font-weight:500;color:#5e7c99}
+  input.name{height:50px;font-size:16px;letter-spacing:1px;text-transform:none;font-weight:600;margin-bottom:6px}
+  .status{display:flex;align-items:center;gap:8px;justify-content:center;font-size:14px;color:var(--sub);margin:14px 0 4px;min-height:22px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#5e7c99;flex:0 0 auto}
+  .dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(37,192,138,.16)}
+  .dot.warn{background:var(--warn);box-shadow:0 0 0 4px rgba(255,176,32,.16)}
+  .dot.bad{background:var(--bad)}
+  .primary{
+    width:100%;height:56px;border:none;border-radius:16px;font-size:17.5px;font-weight:800;font-family:inherit;
+    background:linear-gradient(180deg,#3aa6ff,#1f7fd8);color:#fff;box-shadow:0 10px 26px rgba(31,127,216,.35);
+  }
+  .primary:disabled{opacity:.45;box-shadow:none}
+  .ghost{width:100%;height:46px;margin-top:10px;border-radius:14px;border:1px solid rgba(255,255,255,.18);background:transparent;color:#cfe4f8;font-size:14.5px;font-family:inherit}
+
+  body.on-call .brand,body.on-call h1,body.on-call .sub{display:none}
+  body.on-call .talk{margin:auto}
+  .talk{display:none;flex-direction:column;align-items:center;margin-top:2px;width:100%;max-width:420px}
+  .talk.show{display:flex}
+  .peer{font-size:15px;color:#bfe0ff;margin:2px 0 4px;text-align:center;line-height:1.6}
+  .crew{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:4px 0 10px;min-height:0}
+  .crew span{font-size:12.5px;color:#a8cbe8;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);
+    padding:4px 10px;border-radius:999px}
+  .crew span.me{color:#d9f2e6;border-color:rgba(37,192,138,.45);background:rgba(37,192,138,.14)}
+  .crew span.talk{color:#d9f2e6;border-color:rgba(37,192,138,.75);background:rgba(37,192,138,.2);
+    box-shadow:0 0 0 3px rgba(37,192,138,.1)}
+  .crew span.talk::after{content:"";display:inline-block;width:6px;height:6px;margin-left:6px;border-radius:50%;
+    background:#37d59b;vertical-align:1px;animation:bt 1s infinite}
+  @keyframes bt{50%{opacity:.25}}
+  .ptt{
+    width:178px;height:178px;border-radius:50%;border:none;color:#fff;font-size:19px;font-weight:800;font-family:inherit;
+    background:radial-gradient(circle at 50% 35%,#3aa6ff,#1a6fbe);
+    box-shadow:0 16px 44px rgba(26,111,190,.5),inset 0 -6px 18px rgba(0,0,0,.18);
+    transition:transform .08s ease,box-shadow .12s ease;margin-top:6px;
+  }
+  .ptt:active,.ptt.live{transform:scale(.96);background:radial-gradient(circle at 50% 35%,#ff6d72,#d8383e);box-shadow:0 10px 30px rgba(216,56,62,.5)}
+  .ptt small{display:block;font-size:12px;font-weight:500;opacity:.8;margin-top:6px}
+  .ptt.busy{background:radial-gradient(circle at 50% 35%,#5a7185,#39495a);box-shadow:0 8px 22px rgba(0,0,0,.35);
+    color:#cfdded;cursor:not-allowed}
+  .ptt.busy small{opacity:.85;color:#ffd08a}
+  .hint{color:#7d9bb8;font-size:12.5px;margin-top:12px;text-align:center;line-height:1.6;padding:0 6px}
+  .wave{display:flex;gap:4px;align-items:flex-end;height:26px;margin:10px 0 0}
+  .wave i{width:4px;height:6px;border-radius:2px;background:#2f9bf6;opacity:.55;transition:height .12s ease}
+  .wave.live i{opacity:1}
+  .end{width:100%;max-width:420px;margin-top:12px;height:48px;border-radius:14px;border:1px solid rgba(255,90,95,.45);background:rgba(255,90,95,.12);color:#ffb3b5;font-size:15px;font-family:inherit}
+  .foot{margin-top:auto;padding-top:14px;color:#52708c;font-size:11.5px;text-align:center;line-height:1.7}
+  .toast{position:fixed;left:50%;bottom:36px;transform:translate(-50%,20px);background:rgba(8,20,32,.92);border:1px solid rgba(255,255,255,.14);
+    color:#fff;padding:11px 18px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:.22s;max-width:86vw;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .audiohint{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-10px);opacity:0;
+    pointer-events:none;transition:.24s;background:rgba(255,176,32,.18);border:1px solid rgba(255,176,32,.5);color:#ffdb99;
+    padding:9px 16px;border-radius:999px;font-size:13px;white-space:nowrap;z-index:20}
+  .audiohint.show{opacity:1;transform:translate(-50%,0)}
+  .wxtip{display:none;width:100%;max-width:420px;margin:0 0 12px;padding:14px 16px;border-radius:14px;
+    background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.42);color:#ffe0a6;font-size:13.5px;line-height:1.8}
+  .wxtip.show{display:block}
+  .wxtip b{color:#fff}
+  .hint.bad{color:#ffb3b5}
+  .keeptip{display:none;width:100%;margin:2px 0 10px;padding:10px 12px;border-radius:12px;
+    background:rgba(47,155,246,.12);border:1px solid rgba(47,155,246,.4);color:#cfe6ff;
+    font-size:12.5px;line-height:1.7;text-align:left}
+  .keeptip.show{display:block}
+  .keeptip span{display:block}
+  .keeptip b{color:#fff}
+  .keeptip button{display:block;margin:6px 0 0 auto;background:none;border:none;color:#8fd0ff;font-family:inherit;
+    font-size:12.5px;text-decoration:underline;text-underline-offset:3px;padding:0}
+  .namelink{background:none;border:none;font-family:inherit;color:#7d9bb8;font-size:12.5px;margin:10px 0 0;
+    text-decoration:underline;text-underline-offset:3px;padding:4px 6px}
+  .subline{display:flex;align-items:center;justify-content:center;gap:2px 12px;margin:8px 0 0;flex-wrap:wrap}
+  .subline .namelink{margin:0}
+  /* 小屏上「·」会被挤到单独一行，看着像错字；两个按钮之间留白已经够了 */
+  .subline .sep{display:none}
+
+  /* 文字消息：不用说话也能叫人（隔壁班在上课、办公室有人时用）。
+     常驻显示，不再藏在「不方便说话？」按钮后面——老师找不到的入口等于没有。 */
+  .msgpanel{width:100%;max-width:420px;margin:12px 0 0;padding:11px 12px 10px;border-radius:16px;
+    background:rgba(47,155,246,.11);border:1px solid rgba(120,200,255,.36)}
+  .msgpanel-h{display:flex;align-items:baseline;gap:7px;margin:0 0 8px;font-size:14px;font-weight:800;color:#dcefff}
+  .msgpanel-h span{margin-left:auto;font-size:11.5px;font-weight:400;color:#8fb0cf}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:0 0 3px;margin:0 0 8px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:0 0 auto;padding:6px 12px;border-radius:999px;font-family:inherit;font-size:13px;
+    border:1px solid rgba(120,200,255,.42);background:rgba(47,155,246,.16);color:#cfe6ff;
+    -webkit-tap-highlight-color:transparent}
+  .chips button:active{background:rgba(47,155,246,.36)}
+  .msgrow{display:flex;gap:8px}
+  .msgrow input{flex:1;min-width:0;height:46px;border-radius:12px;font-size:16px;letter-spacing:0;
+    text-transform:none;text-align:left;font-weight:600;padding:0 12px}
+  .msgrow input::placeholder{font-size:12.5px;letter-spacing:0}
+  .msgrow button{flex:0 0 74px;height:46px;border:none;border-radius:12px;font-family:inherit;
+    font-size:15px;font-weight:800;color:#fff;background:linear-gradient(180deg,#3aa6ff,#1f7fd8);
+    -webkit-tap-highlight-color:transparent}
+  .msgrow button:active{opacity:.85}
+  .sentlog{margin-top:7px;display:flex;flex-direction:column;gap:3px}
+  .sentlog:empty{display:none}
+  .sentlog .si{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#8fb0cf}
+  .sentlog .si b{flex:1;min-width:0;font-weight:500;color:#cfe6ff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sentlog .si i{font-style:normal;flex:none}
+  .sentlog .si.ok i{color:#37d59b}
+  .sentlog .si.wait i{color:#ffcf72}
+  .sentlog .si.err i{color:#ff8a8e}
+
+  /* 展开文字框后整块可能超出一屏（小屏手机），让通话区自己滚，别把「挂断」顶出去 */
+  body.on-call .talk{overflow-y:auto;max-height:100%;-webkit-overflow-scrolling:touch}
+
+  /* 移动端适配：通话中摄像头卡片收窄，避免把 PTT / 挂断挤到屏幕外；
+     安全区留白交给 body 的 env(safe-area-inset-bottom)，横屏矮屏时进一步压缩留白。 */
+  body.on-call .cam-card{margin-top:8px;padding:9px 12px}
+  body.on-call .cam-stage{max-height:150px;aspect-ratio:16/8}
+  .cam-badge.live::before{content:"● ";letter-spacing:-1px}
+  @media (max-height:640px){
+    body{padding-top:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+    .brand{margin-top:0}.sub{margin-bottom:10px}
+    body.on-call .cam-stage{max-height:104px;aspect-ratio:auto;height:104px}
+    .ptt{width:150px;height:150px}
+    .foot{display:none}
+  }
+  @media (orientation:landscape) and (max-height:480px){
+    body.on-call .cam-card.collapsed .cam-stage{display:none}
+    .hint,.sub{display:none}
+  }
+  /* 房间校验/断线等异常态，让提示条更醒目但不刺眼 */
+  .status.badtext{color:#ff9a9e}
+
+  /* ---------- 摄像头实时预览（教师手机端辅助查看教室画面） ---------- */
+  body{overflow-y:auto}
+  .cam-card{width:100%;max-width:420px;margin-top:12px;padding:12px 13px;border-radius:20px;
+    background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(8px)}
+  .cam-head{display:flex;align-items:center;gap:8px;min-height:30px}
+  .cam-head b{font-size:14px;letter-spacing:.3px}
+  .cam-head .cam-state{margin-left:auto;font-size:11.5px;color:var(--sub);font-weight:500}
+  .cam-toggle{border:1px solid rgba(255,255,255,.18);background:transparent;color:#cfe4f8;
+    border-radius:10px;min-height:32px;padding:0 10px;font-size:12.5px;font-family:inherit}
+  .cam-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:210px;margin-top:9px;
+    border-radius:13px;overflow:hidden;background:#040a12;border:1px solid rgba(120,200,255,.22)}
+  .cam-stage video{width:100%;height:100%;object-fit:cover;display:block;background:#040a12}
+  .cam-stage.mirror video{transform:scaleX(-1)}
+  .cam-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:6px;color:#6f90ae;font-size:13px;text-align:center;padding:10px;line-height:1.6}
+  .cam-empty .ic{font-size:30px;opacity:.75}
+  .cam-badge{position:absolute;left:9px;top:9px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;
+    background:rgba(4,10,18,.66);color:#cfe6ff;border:1px solid rgba(120,200,255,.3)}
+  .cam-badge.live{color:#7dffd0;border-color:rgba(37,192,138,.5)}
+  .cam-ctrl{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+  .cam-ctrl button,.cam-ctrl select{min-height:42px;border-radius:11px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(47,155,246,.16);color:#dcefff;font-family:inherit;font-size:13px;font-weight:700;padding:0 11px}
+  .cam-ctrl select{flex:1;min-width:120px;background:rgba(0,0,0,.3);font-weight:500}
+  .cam-ctrl button{flex:0 0 auto}
+  .cam-ctrl button.go{background:linear-gradient(180deg,#3aa6ff,#1f7fd8);border-color:transparent;color:#fff}
+  .cam-ctrl button.stop{background:rgba(255,90,95,.16);border-color:rgba(255,90,95,.4);color:#ffb0b2}
+  .cam-ctrl button:active{opacity:.8}
+  .cam-msg{margin-top:7px;font-size:11.5px;line-height:1.6;color:var(--sub)}
+  .cam-msg.bad{color:#ff9a9e}
+  .cam-msg.warn{color:#ffd28a}
+  .cam-card.collapsed .cam-stage,.cam-card.collapsed .cam-ctrl,.cam-card.collapsed .cam-msg{display:none}
+  /* 教室实时画面（大屏 screen 端推送的 __cam__ 帧） */
+  .remote-card{width:100%;max-width:420px;margin-top:12px;padding:12px 13px;border-radius:20px;
+    background:rgba(255,255,255,.07);border:1px solid rgba(120,200,255,.24);backdrop-filter:blur(8px)}
+  .remote-stage{position:relative;width:100%;aspect-ratio:16/9;max-height:230px;margin-top:9px;
+    border-radius:13px;overflow:hidden;background:#040a12;border:1px solid rgba(120,200,255,.28)}
+  .remote-stage img{width:100%;height:100%;object-fit:contain;display:block;background:#040a12}
+  .remote-badge{position:absolute;right:9px;top:9px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:800;
+    background:rgba(4,10,18,.7);color:#9fb8d0;border:1px solid rgba(120,200,255,.3)}
+  .remote-badge.live{color:#7dffd0;border-color:rgba(37,192,138,.55)}
+  .remote-badge.off{color:#ffb0b2;border-color:rgba(255,90,95,.45)}
+  .remote-meta{display:flex;gap:12px;align-items:center;margin-top:7px;font-size:11.5px;color:var(--sub)}
+  .remote-meta b{color:#bfe0ff;font-weight:700}
+  .remote-card.collapsed .remote-stage,.remote-card.collapsed .remote-meta,.remote-card.collapsed .cam-msg{display:none}
+  @media (max-height:640px){ .remote-stage{max-height:150px} .remote-card{margin-top:8px} }
+</style>
+</head>
+<body>
+  <div class="audiohint" id="audioHint">轻点屏幕一下，打开声音</div>
+  <div class="brand">班务大屏</div>
+  <h1>远程呼叫</h1>
+  <p class="sub">输入教室大屏上的房间码，按住按钮就能对班里说话。多位老师可以用同一个码同时呼入，最多 3 位。</p>
+
+  <div class="wxtip" id="wxTip"></div>
+
+  <div class="card" id="joinCard">
+    <label>房间码</label>
+    <input id="codeInput" maxlength="6" placeholder="例如 8F3K2M" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <label style="margin-top:14px">你的名字（教室里会显示）</label>
+    <input class="name" id="nameInput" maxlength="8" placeholder="例如 王老师，可不填" autocomplete="off">
+    <div class="status"><span class="dot" id="joinDot"></span><span id="joinState">请输入 6 位房间码</span></div>
+    <button class="primary" id="joinBtn">连接教室大屏</button>
+    <button class="ghost" id="stayBtn">我没看到房间码</button>
+  </div>
+
+  <div class="remote-card" id="remoteCard">
+    <div class="cam-head">
+      <b>📹 教室实时画面</b>
+      <span class="cam-state" id="remoteState">等待教室推流</span>
+      <button class="cam-toggle" id="remoteToggle">收起</button>
+    </div>
+    <div class="remote-stage" id="remoteStage">
+      <img id="remoteImg" alt="教室实时画面">
+      <div class="cam-empty" id="remoteEmpty"><span class="ic">📹</span><span>教室端开启「远程画面」后，这里会实时显示教室摄像头画面<br>画面经中转加密房间传输，不录制、不落盘</span></div>
+      <span class="remote-badge" id="remoteBadge">离线</span>
+    </div>
+    <div class="remote-meta"><span>帧 <b id="remoteFrames">0</b></span><span>延迟 <b id="remoteDelay">—</b></span><span>最近 <b id="remoteAgo">—</b></span></div>
+    <div class="cam-msg" id="remoteMsg">说明：需要教室大屏已开启摄像头推流；手机与本页保持在同一房间码内。</div>
+  </div>
+
+  <div class="cam-card" id="camCard">
+    <div class="cam-head">
+      <b>📷 本机摄像头</b>
+      <span class="cam-state" id="camState">未开启</span>
+      <button class="cam-toggle" id="camToggle">收起</button>
+    </div>
+    <div class="cam-stage" id="camStage">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <span class="cam-badge" id="camBadge">预览已关闭</span>
+      <div class="cam-empty" id="camEmpty"><span class="ic">📷</span><span>点「开启摄像头」查看本机画面<br>仅本机预览，不上传、不录制</span></div>
+    </div>
+    <div class="cam-ctrl">
+      <select id="camDevice" aria-label="选择摄像头"><option value="">默认摄像头</option></select>
+      <button class="go" id="camStart">开启</button>
+      <button id="camSwitch">切换</button>
+      <button class="stop" id="camStop" disabled>关闭</button>
+    </div>
+    <div class="cam-msg" id="camMsg">提示：请通过 HTTPS 打开本页；浏览器会在开启时询问摄像头权限。</div>
+  </div>
+
+  <div class="talk" id="talkCard">
+    <div class="peer" id="peerText">正在连接教室…</div>
+    <div class="crew" id="crew"></div>
+    <div class="keeptip" id="keepTip"><span id="keepTipText"></span><button id="keepTipClose">知道了</button></div>
+    <button class="ptt" id="pttBtn"><span id="pttMain">按住说话</span><small id="pttSub">松开发送结束</small></button>
+    <div class="wave" id="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="hint" id="tipText">按住即可说话，教室喇叭会同步播放</div>
+    <div class="msgpanel" id="msgPanel">
+      <div class="msgpanel-h"><b>✉ 发文字到大屏</b><span>不占麦 · 教室直接弹出</span></div>
+      <div class="chips" id="msgChips"></div>
+      <div class="msgrow">
+        <input id="msgInput" maxlength="50" placeholder="输入一句话，如：来办公室一趟" autocomplete="off">
+        <button id="msgSend">发送</button>
+      </div>
+      <div class="sentlog" id="sentLog"></div>
+    </div>
+    <div class="subline">
+      <button class="namelink" id="nameLink">教室里显示的名字：未设置（点这里填写）</button>
+      <span class="sep">·</span>
+      <button class="namelink" id="roomLink">换一个教室</button>
+    </div>
+    <button class="end" id="hangBtn">挂断</button>
+  </div>
+
+  <div class="foot">声音只在通话期间传输，不做录制、不落盘。</div>
+  <div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* 主屏幕图标（PWA）：托管环境要求每个请求带 sharecode。
+     注意：网关可能先校验再把 sharecode 从转发 URL 里剥掉，服务端未必读得到，
+     所以这里以页面地址为准自行校一遍，缺了就重建 manifest，避免加到桌面后点开 403。 */
+  (function(){
+    var sc="";
+    try{ sc=new URLSearchParams(location.search).get("sharecode")||""; }catch(e){}
+    var sfx=sc?("?sharecode="+encodeURIComponent(sc)):"";
+    try{
+      var a=document.createElement("link"); a.rel="apple-touch-icon"; a.href="/icon-180.png"+sfx; document.head.appendChild(a);
+    }catch(e){}
+
+    function putManifest(href){
+      var old=document.querySelector('link[rel="manifest"]');
+      if(old&&old.parentNode)old.parentNode.removeChild(old);
+      var l=document.createElement("link"); l.rel="manifest"; l.href=href; document.head.appendChild(l);
+    }
+    function buildFrom(base){
+      var m=base||{};
+      m.name=m.name||"班务大屏 · 远程呼叫";
+      m.short_name=m.short_name||"远程呼叫";
+      m.display=m.display||"standalone";
+      m.orientation=m.orientation||"portrait";
+      m.background_color=m.background_color||"#0b1c2e";
+      m.theme_color=m.theme_color||"#0b2a4a";
+      m.lang=m.lang||"zh-CN";
+      m.scope="/";
+      m.start_url="/call"+sfx;
+      m.icons=[["/icon-192.png","192x192","any"],
+               ["/icon-512.png","512x512","any"],
+               ["/icon-maskable-512.png","512x512","maskable"]].map(function(x){
+        return {src:x[0]+sfx,sizes:x[1],type:"image/png",purpose:x[2]};
+      });
+      m.id="/call"+sfx;
+      try{
+        putManifest(URL.createObjectURL(new Blob([JSON.stringify(m)],{type:"application/manifest+json"})));
+      }catch(e){ putManifest("/manifest.webmanifest"+sfx); }
+    }
+
+    if(!sc){ putManifest("/manifest.webmanifest"); return; }
+
+    var done=false;
+    var timer=setTimeout(function(){ if(!done){ done=true; buildFrom(null); } },2500);
+    /* 老内核 / 精简 WebView 里可能根本没有 fetch：没有就本地拼一份，
+       不能让这一句把后面的呼叫、文字功能全带崩。 */
+    if(typeof fetch!=="function"){
+      if(!done){ done=true; clearTimeout(timer); buildFrom(null); }
+      return;
+    }
+    fetch("/manifest.webmanifest"+sfx,{cache:"no-store",credentials:"same-origin"})
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(m){
+        if(done)return; done=true; clearTimeout(timer);
+        if(m&&String(m.start_url||"").indexOf(sc)>=0){ putManifest("/manifest.webmanifest"+sfx); }
+        else buildFrom(m);
+      })
+      .catch(function(){
+        if(done)return; done=true; clearTimeout(timer); buildFrom(null);
+      });
+  })();
+
+  var $=function(id){return document.getElementById(id);};
+  var ws=null, ac=null, stream=null, src=null, proc=null, gain=null;
+  var roomCode="", joined=false, talking=false, sendEnabled=false, stopping=false;
+  var acc=[], playAt=0, inRate=0, reconnectTimer=null, pttHeld=false, pingTimer=null, retry=0;
+  var myId=0, crew=[], lastName="", screenOn=false, accepted=false, floor=null, classTalking=false;
+  var inWeChat=/MicroMessenger/i.test(navigator.userAgent||"");
+  var preCallShown=false;
+  /* 扫码/实时链路加固：
+     lastPongAt 记录最近一次服务端回包（welcome/pong/任意消息），用于假死检测；
+     gen 是连接代次，防止旧连接迟到的回调污染新连接；
+     roomMismatch 标记服务端返回房间与二维码房间不一致，避免进错教室还显示"已连上"。 */
+  var lastPongAt=0, watchdogTimer=null, gen=0, roomMismatch=false;
+  var WATCHDOG_MS=70000;   // 超过 70 秒没有任何服务端消息，判定链路假死并重连
+  var ROOM_CHARS="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";   // 与大屏 CALL_CHARS 保持一致
+
+  /* ---------------- 记住这个教室（免再次扫码） ---------------- */
+  var LS_LAST="banwu-call-last", LS_TIP="banwu-call-tip", KEEP_DAYS=120;
+  function saveRoom(code){
+    try{ localStorage.setItem(LS_LAST,JSON.stringify({code:code,name:lastName||"",ts:Date.now()})); }catch(e){}
+  }
+  function touchRoom(){ if(roomCode) saveRoom(roomCode); }
+  function loadRoom(){
+    try{
+      var s=localStorage.getItem(LS_LAST); if(!s)return null;
+      var o=JSON.parse(s);
+      if(!o||!/^[A-Z0-9]{6}$/.test(String(o.code||"")))return null;
+      if(Date.now()-(o.ts||0)>KEEP_DAYS*864e5)return null;
+      return o;
+    }catch(e){ return null; }
+  }
+  function clearRoom(){ try{ localStorage.removeItem(LS_LAST); }catch(e){} }
+
+
+  function canMic(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia); }
+  function paintAudioHint(){
+    var el=$("audioHint"); if(!el) return;
+    var need=!!(ac && ac.state!=="running" && joined);
+    el.classList.toggle("show",need);
+  }
+  function resumeAudio(){
+    if(!ac || ac.state==="running") return;
+    var p=ac.resume();
+    if(p&&p.then)p.then(paintAudioHint,function(){paintAudioHint();});
+    else paintAudioHint();
+  }
+  document.addEventListener("touchstart",resumeAudio,{passive:true});
+  document.addEventListener("touchend",resumeAudio,{passive:true});
+  document.addEventListener("click",resumeAudio);
+  function showWxTip(){
+    var t=$("wxTip"); if(!t) return;
+    t.innerHTML="微信里拿不到麦克风，请点右上角「<b>···</b>」→「<b>在浏览器打开</b>」；打开后会自动接通，<b>房间码已经在链接里，不用再输</b>。";
+    t.classList.add("show");
+  }
+
+  function paintPeer(){
+    if(!screenOn){
+      $("peerText").textContent="教室大屏暂时离线";
+      $("tipText").textContent="大屏可能关机或没启用呼叫，保持页面会自动接上；一直连不上就点下面「换教室」重新扫码";
+    }else if(accepted){
+      paintPtt();
+    }else{
+      $("peerText").textContent="已连上教室大屏，等待接听…";
+      $("tipText").textContent="教室接听后就能说话";
+    }
+  }
+
+  function holderOther(){ return (floor && floor.id && floor.id!==myId) ? floor : null; }
+  function paintPtt(){
+    var o=holderOther(), btn=$("pttBtn");
+    if(classTalking){
+      btn.classList.add("busy");
+      $("pttMain").textContent="请稍等";
+      $("pttSub").textContent="学生正在回话";
+    }else if(o){
+      btn.classList.add("busy");
+      $("pttMain").textContent="请稍等";
+      $("pttSub").textContent=(o.name||"其他老师")+" 正在说话";
+    }else{
+      btn.classList.remove("busy");
+      $("pttMain").textContent="按住说话";
+      $("pttSub").textContent="松开发送结束";
+    }
+    if(accepted){
+      if(classTalking){
+        $("peerText").textContent="学生正在回话，请等一下";
+        $("tipText").textContent="学生说完会自动把麦克风还给你";
+      }else if(o){
+        $("peerText").textContent=(o.name||"其他老师")+" 正在说话";
+        $("tipText").textContent="等他松手，你再按住说话";
+      }else{
+        $("peerText").textContent="轮到你了，按住就能说";
+        $("tipText").textContent="按住下方按钮说话，教室里会同步播出来";
+      }
+    }
+  }
+  function syncFloor(list){
+    var t=null;
+    for(var i=0;i<list.length;i++){ if(list[i].talking){ t={id:list[i].id,name:nameOf(list[i])}; break; } }
+    floor=t; paintPtt();
+  }
+
+  /* ---------- 教室实时画面接收与超时检测 ---------- */
+  var camFrames=0, camLastAt=0, camTimer=null, camLost=false;
+  function camBadge(text,kind){
+    var b=$("remoteBadge"); if(!b)return;
+    b.textContent=text;
+    b.className="remote-badge"+(kind?" "+kind:"");
+  }
+  function receiveCamFrame(m){
+    var img=$("remoteImg"); if(!img)return;
+    var src="data:image/jpeg;base64,"+m.d;
+    if(img.src!==src)img.src=src;
+    var empty=$("remoteEmpty"); if(empty)empty.style.display="none";
+    camFrames++; camLastAt=Date.now();
+    if(camLost){ camLost=false; toast("教室画面已恢复"); }
+    camBadge("实时","live");
+    $("remoteState").textContent="实时画面";
+    $("remoteFrames").textContent=String(camFrames);
+    var delay=Number(m.ts)?Math.max(0,Date.now()-Number(m.ts)):null;
+    $("remoteDelay").textContent=delay==null?"—":(delay+"ms");
+    clearInterval(camTimer);
+    camTimer=setInterval(function(){
+      if(!camLastAt)return;
+      var ago=Math.round((Date.now()-camLastAt)/1000);
+      $("remoteAgo").textContent=ago+"s前";
+      if(ago>=6&&!camLost){
+        camLost=true; camBadge("画面中断","off");
+        $("remoteState").textContent="等待教室画面…";
+        $("remoteMsg").textContent="教室端可能关闭了推流或暂时离线；保持本页，恢复后会自动续上。";
+      }
+    },1000);
+  }
+  function resetRemoteCam(){
+    camFrames=0; camLastAt=0; camLost=false;
+    clearInterval(camTimer); camTimer=null;
+    var img=$("remoteImg"); if(img){try{img.src="";}catch(e){}}
+    var empty=$("remoteEmpty"); if(empty)empty.style.display="";
+    camBadge("离线","");
+    $("remoteState").textContent="等待教室推流";
+    $("remoteFrames").textContent="0";
+    $("remoteDelay").textContent="—";
+    $("remoteAgo").textContent="—";
+  }
+  $("remoteToggle").addEventListener("click",function(){
+    var c=$("remoteCard").classList.toggle("collapsed");
+    this.textContent=c?"展开":"收起";
+  });
+
+  function toast(t){var el=$("toast");el.textContent=t;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove("show");},2600);}
+  function setState(text,kind){
+    $("joinState").textContent=text;
+    var d=$("joinDot");d.className="dot"+(kind?" "+kind:"");
+    var row=d.parentNode;if(row)row.classList.toggle("badtext",kind==="bad");
+  }
+
+  /* ---------------- G.711 μ-law ---------------- */
+  var ULAW_BIAS=0x84, ULAW_CLIP=32635;
+  function ulawEncode(s){
+    var sign=s<0?0x80:0, mag=Math.abs(s)*32768|0;
+    if(mag>ULAW_CLIP)mag=ULAW_CLIP;
+    mag+=ULAW_BIAS;
+    var exp=7;
+    for(var mask=0x4000;(mag&mask)===0&&exp>0;mask>>=1)exp--;
+    var mant=(mag>>(exp+3))&0x0f;
+    return (~(sign|(exp<<4)|mant))&0xff;
+  }
+  var ULAW_TABLE=(function(){
+    var t=new Int16Array(256);
+    for(var i=0;i<256;i++){
+      var u=(~i)&0xff,sign=u&0x80,exp=(u>>4)&7,mant=u&0x0f;
+      var mag=(((mant<<3)+0x84)<<exp)-0x84;
+      t[i]=sign?-mag:mag;
+    }
+    return t;
+  })();
+
+  /* ---------------- 音频 ---------------- */
+  function initAudio(){
+    if(ac)return Promise.resolve();
+    var AC=window.AudioContext||window.webkitAudioContext;
+    ac=new AC();
+    ac.onstatechange=paintAudioHint;
+    if(ac.state==="suspended")ac.resume().then(paintAudioHint,function(){});
+    gain=ac.createGain();gain.gain.value=1;gain.connect(ac.destination);
+    return Promise.resolve();
+  }
+
+  var micPending=false;
+  function startMic(){
+    if(!canMic())return Promise.reject(new Error("nomedia"));
+    if(stream||micPending)return Promise.resolve();
+    micPending=true;
+    return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}})
+      .then(function(s){
+        micPending=false;
+        if(stream){ s.getTracks().forEach(function(t){t.stop();}); return; }
+        stream=s;
+        src=ac.createMediaStreamSource(s);
+        proc=ac.createScriptProcessor(2048,1,1);
+        inRate=ac.sampleRate;
+        var need=Math.round(inRate*0.04);
+        acc=[];
+        proc.onaudioprocess=function(e){
+          if(!sendEnabled)return;
+          var ch=e.inputBuffer.getChannelData(0);
+          for(var i=0;i<ch.length;i++)acc.push(ch[i]);
+          while(acc.length>=need){
+            var seg=acc.splice(0,need);
+            var out=new Uint8Array(640);
+            for(var j=0;j<640;j++){
+              var pos=j*need/640, i0=Math.floor(pos), f=pos-i0;
+              var a=seg[i0]||0, b=seg[i0+1]||a;
+              out[j]=ulawEncode(a+(b-a)*f);
+            }
+            if(ws&&ws.readyState===1)ws.send(out.buffer);
+            level(out);
+          }
+        };
+        src.connect(proc);proc.connect(gain);
+      },function(err){ micPending=false; throw err; });
+  }
+
+  function stopMic(){
+    if(proc){proc.onaudioprocess=null;try{proc.disconnect();}catch(e){}proc=null;}
+    if(src){try{src.disconnect();}catch(e){}src=null;}
+    if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}
+    acc=[];
+  }
+
+  function playFrame(buf){
+    if(!ac)return;
+    var u8=new Uint8Array(buf), n=u8.length;
+    if(!n)return;
+    var ab=ac.createBuffer(1,n,16000), ch=ab.getChannelData(0);
+    for(var i=0;i<n;i++)ch[i]=ULAW_TABLE[u8[i]]/32768;
+    var s=ac.createBufferSource();s.buffer=ab;s.connect(gain);
+    var t=Math.max(ac.currentTime+0.06,playAt);
+    s.start(t);playAt=t+n/16000;
+    level(u8);
+  }
+
+  var waveIdx=0;
+  function level(u8){
+    var sum=0;for(var i=0;i<u8.length;i+=8)sum+=Math.abs(u8[i]-128);
+    var v=Math.min(26,6+sum/(u8.length/8)*0.28);
+    var bars=$("wave").children;
+    bars[waveIdx%bars.length].style.height=v+"px";
+    waveIdx++;
+  }
+
+  /* ---------------- 值班成员 ---------------- */
+  function nameOf(m){return (m&&m.name)||("老师"+(m&&m.id));}
+  function renderCrew(list){
+    crew=Array.isArray(list)?list:[];
+    var box=$("crew"),h="";
+    if(crew.length>1){
+      for(var i=0;i<crew.length;i++){
+        var m=crew[i];
+        h+='<span class="'+(m.id===myId?"me ":"")+(m.talking?"talk":"")+'">'+(m.id===myId?"我 · ":"")+esc(nameOf(m))+'</span>';
+      }
+    }
+    box.innerHTML=h;
+  }
+  function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+  /* ---------------- WebSocket ---------------- */
+  function sid(){
+    var k="call-sid", v="";
+    try{v=sessionStorage.getItem(k)||"";if(!v){v=Math.random().toString(36).slice(2,10);sessionStorage.setItem(k,v);}}catch(e){v=Math.random().toString(36).slice(2,10);}
+    return v;
+  }
+  function preCall(){
+    preCallShown=true;
+    $("joinCard").style.display="none";
+    document.body.classList.add("on-call");
+    $("talkCard").classList.add("show");
+    $("peerText").textContent="正在接通教室大屏…";
+    $("tipText").textContent="接通后按住蓝色按钮说话，松手结束";
+  }
+  function connect(code){
+    /* 房间码合法性校验：只认 6 位、且都在大屏字符集内；非法码绝不建连，
+       否则会拿着坏码进到别的教室或一直空等。 */
+    var normalized=String(code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+    if(normalized.length!==6||!/^[A-Z0-9]{6}$/.test(normalized)||
+       !normalized.split("").every(function(ch){return ROOM_CHARS.indexOf(ch)>=0;})){
+      stopping=true;
+      setState("房间码无效，请重新扫码","bad");
+      toast("二维码里的房间码无效，请让老师重新出示二维码");
+      $("joinCard").style.display="";
+      $("talkCard").classList.remove("show");
+      document.body.classList.remove("on-call");
+      return;
+    }
+    code=normalized;
+    roomCode=code;
+    paintRoomLink();
+    /* 关掉上一代连接：重连时若旧连接还在，两个 socket 会互相抢麦、重复播放、回调打架 */
+    var myGen=++gen;
+    if(ws){ try{ws.onopen=ws.onmessage=ws.onclose=ws.onerror=null;ws.close();}catch(e){} ws=null; }
+    roomMismatch=false;
+    var url;
+    /* 整合版：呼叫页从本机 HTTPS 提供，但语音中继仍走原来的公共服务。
+       原版这里用 location.host 拼 /ws，本地托管时必须指回公共服务，否则会连到本机而失败。
+       分享码以二维码 URL 携带的为准（老师换了分享码时 config 可能是旧的），config 仅兜底。 */
+    var CC=window.CLASSBOARD_CALL||{};
+    var wsOrigin=CC.wsOrigin||"wss://banwu-daping.app.workbuddy.host";
+    var urlSc="";
+    try{urlSc=new URLSearchParams(location.search).get("sharecode")||"";}catch(e){}
+    var sc=urlSc||CC.sharecode||"";
+    url=wsOrigin.replace(/\/+$/,"")+"/ws?code="+encodeURIComponent(code)+
+        "&role=caller&sid="+encodeURIComponent(sid())+
+        (sc?"&sharecode="+encodeURIComponent(sc):"");
+    setState("正在连接教室大屏…","warn");
+    try{ws=new WebSocket(url);}catch(e){ setState("链接格式不正确","bad"); return; }
+    var sock=ws;
+    sock.binaryType="arraybuffer";
+
+    /* 假死看门狗：网络半开时 onclose 不会触发，界面会一直停在"已连接"却收不到任何状态。
+       周期性检查最近回包时间，超时就主动断开走重连。 */
+    clearInterval(watchdogTimer);
+    watchdogTimer=setInterval(function(){
+      if(sock!==ws||ws.readyState!==1)return;
+      if(Date.now()-lastPongAt>WATCHDOG_MS){
+        try{ws.close();}catch(e){}
+      }
+    },10000);
+
+    sock.onopen=function(){
+      if(sock!==ws||myGen!==gen)return;
+      joined=true;
+      retry=0;
+      lastPongAt=Date.now();
+      saveRoom(roomCode);          // 连上就记住这间教室，下次打开直接续接
+      $("joinCard").style.display="none";
+      $("talkCard").classList.add("show");
+      document.body.classList.add("on-call");
+      setState("已连接","on");
+      initAudio().then(startMic).catch(function(err){
+        var noDev=!canMic()||(err&&err.message==="nomedia");
+        $("tipText").classList.add("bad");
+        $("tipText").textContent=noDev
+          ? "这个浏览器用不了麦克风：微信里请点右上角「···」→「在浏览器打开」；其它浏览器请用 Chrome / Safari 打开"
+          : "没有拿到麦克风权限：点地址栏的麦克风图标允许后刷新页面即可";
+        if(noDev&&inWeChat)toast("微信里用不了麦克风，请「在浏览器打开」");
+        if(inWeChat)showWxTip();
+      });
+      setTimeout(paintAudioHint,400);
+      if(canMic())setTimeout(function(){ if(joined)showKeepTip(); },4000);
+      $("peerText").textContent="已连上教室大屏，等待接听…";
+      send({t:"name",name:lastName});
+      send({t:"ring"});
+      clearTimeout(reconnectTimer);
+      clearInterval(pingTimer);
+      pingTimer=setInterval(function(){send({t:"ping"});},20000);
+    };
+    sock.onmessage=function(ev){
+      if(sock!==ws||myGen!==gen)return;
+      lastPongAt=Date.now();       // 任何服务端回包都算链路存活（含 welcome/pong/members）
+      if(typeof ev.data!=="string"){playFrame(ev.data);return;}
+      var m;try{m=JSON.parse(ev.data);}catch(e){return;}
+      /* 教室实时画面：大屏 push 的 __cam__ 帧（base64 JPEG）。仅接受当前房间的画面，
+         同一中转上别的教室画面一律丢弃，避免串教室。 */
+      if(m.t==="__cam__"){
+        if(!roomCode||stopping||roomMismatch)return;
+        if(m.code&&String(m.code).toUpperCase()!==roomCode)return;
+        if(typeof m.d==="string"&&m.d.length>64&&m.d.length<200000)receiveCamFrame(m);
+        return;
+      }
+      if(m.t==="__cam_off__"){
+        if(m.code&&roomCode&&String(m.code).toUpperCase()!==roomCode)return;
+        resetRemoteCam();
+        $("remoteMsg").textContent="教室端已关闭实时画面推流。";
+        return;
+      }
+      if(m.t==="welcome"){
+        /* 房间一致性校验：服务端确认的房间必须与扫码进来的房间一致。
+           不一致说明二维码/房间码串了，立即停止并提示，绝不能显示"已连上教室大屏"。 */
+        var ackCode=String(m.code||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+        if(ackCode&&ackCode!==roomCode){
+          roomMismatch=true;stopping=true;sendEnabled=false;stopMic();
+          $("peerText").textContent="进入的教室与二维码不一致";
+          $("tipText").textContent="二维码属于 "+roomCode+"，服务端确认的是 "+ackCode+"，已安全断开，请重新扫码";
+          setState("房间校验失败，已断开","bad");
+          toast("房间码不一致，已断开，请重新扫码");
+          try{sock.close();}catch(e){}
+          return;
+        }
+        myId=m.cid||0;
+        screenOn=!!m.screenOnline;
+        renderCrew(m.members);
+        paintPeer();
+      }
+      else if(m.t==="members"){
+        renderCrew(m.list);
+        screenOn=!!m.screen;
+        if(!screenOn)accepted=false;
+        syncFloor(m.list||[]);
+        paintPeer();
+      }
+      else if(m.t==="accepted"){
+        accepted=true;screenOn=true;
+        paintPeer();
+        sendEnabled=true;
+      }
+      else if(m.t==="ack"){ toast("教室端点了「收到」"); }
+      else if(m.t==="talk"){
+        if(m.on) floor={id:m.id,name:m.name||""};
+        else if(floor&&floor.id===m.id) floor=null;
+        paintPtt();
+      }
+      else if(m.t==="classtalk"){
+        classTalking=!!m.on;
+        if(classTalking){
+          if(pttHeld){
+            pttHeld=false;talking=false;sendEnabled=false;
+            $("pttBtn").classList.remove("live");
+            $("wave").classList.remove("live");
+          }
+          toast("学生正在回话，请稍等");
+        }else{
+          toast("该你说了，可以按住说话");
+        }
+        paintPtt();
+      }
+      else if(m.t==="floor"){
+        if(m.granted){
+          floor={id:myId,name:lastName||""};
+        }else if(m.released){
+          if(floor&&floor.id===myId) floor=null;
+        }else if(m.holder){
+          floor=m.holder;
+          // 抢麦失败：立刻停掉本地发送，避免声音已经流出去
+          if(pttHeld){
+            pttHeld=false;talking=false;sendEnabled=false;
+            $("pttBtn").classList.remove("live");
+            $("wave").classList.remove("live");
+          }
+          toast((m.holder.name||"其他老师")+" 正在说话，请等他松手");
+          if(navigator.vibrate)navigator.vibrate([10,45,10]);
+        }
+        paintPtt();
+      }
+      else if(m.t==="textack"){
+        setSentState(m.text,"ok");
+        toast("已显示到教室大屏");
+      }
+      else if(m.t==="textqueued"){
+        setSentState(m.text,"wait");
+        toast("大屏不在线，已暂存：屏幕上线后自动补发（5 分钟内）");
+      }
+      else if(m.t==="toofast"){
+        var tf=lastItem();if(tf&&tf.state==="sending"){tf.state="err";paintSent();}
+        toast("发得太快了，等一秒再发");
+      }
+      else if(m.t==="noscreen"){
+        /* 文字已经进了服务端暂存队列，这里只更新在线状态，别把「已暂存」改成失败 */
+        screenOn=false;accepted=false;paintPeer();
+      }
+      else if(m.t==="error"){
+        if(m.code==="FULL"){
+          toast(m.msg||"同时呼入的老师太多，请稍后再试");
+          stopping=true;
+          sendEnabled=false;stopMic();
+          if(ws){try{ws.close();}catch(e){}ws=null;}
+          $("talkCard").classList.remove("show");
+          document.body.classList.remove("on-call");
+          $("joinCard").style.display="";
+          setState("值班人数已满，稍后再试","bad");
+        }
+      }
+      else if(m.t==="endall"){
+        stopping=true;
+        sendEnabled=false;stopMic();
+        $("talkCard").classList.remove("show");
+        document.body.classList.remove("on-call");
+        $("joinCard").style.display="";
+        setState("教室端已结束通话","");
+        toast("教室端已结束这次通话");
+        if(ws){try{ws.close();}catch(e){}ws=null;}
+      }
+    };
+    sock.onclose=function(){
+      if(sock!==ws||myGen!==gen)return;   // 被 connect() 主动替换掉的旧连接，其关闭事件忽略
+      joined=false;sendEnabled=false;
+      clearInterval(pingTimer);
+      clearInterval(watchdogTimer);
+      stopMic();
+      accepted=false;
+      /* 断线时还没收到回执的那几句，不能一直显示「发送中」 */
+      var dirty=false;
+      sentItems.forEach(function(it){if(it.state==="sending"){it.state="err";dirty=true;}});
+      if(dirty)paintSent();
+      if(stopping){stopping=false;return;}
+      if(roomMismatch)return;            // 房间校验失败不自动重连，等老师重新扫码
+      if(roomCode)scheduleReconnect();
+    };
+    sock.onerror=function(){
+      if(sock!==ws||myGen!==gen)return;
+      setState("连接失败，请检查网络","bad");
+      if(!joined&&preCallShown){
+        $("peerText").textContent="连不上教室大屏，正在重试…";
+        $("tipText").textContent="检查手机是否连着学校 Wi‑Fi，教室那边「呼叫」是否已启用";
+      }
+    };
+  }
+
+  /* 断线不再要求老师重新扫码：退避重连，切回前台/网络恢复时立刻重连 */
+  function scheduleReconnect(){
+    if(stopping||roomMismatch)return;
+    retry++;
+    /* 退避封顶 8 秒，避免弱网下越等越久；超过 6 次给一次"重新扫码"的引导 */
+    var wait=Math.min(8000,700*Math.pow(1.7,Math.min(retry-1,6)));
+    if($("talkCard").classList.contains("show")){
+      $("peerText").textContent=retry<4?("连接断了，正在重连…（第 "+retry+" 次）")
+        :(retry>=10?"网络一直不稳，可试试重新扫码":"网络好像不稳定，仍在重连…");
+      $("tipText").textContent="不用重新扫码，保持这个页面就好";
+    }
+    setState(retry>=10?"重连多次未成功，可重新扫码":"连接已断开，正在重试…","bad");
+    clearTimeout(reconnectTimer);
+    reconnectTimer=setTimeout(function(){ if(roomCode&&!stopping&&!roomMismatch)connect(roomCode); },wait);
+  }
+  function kickReconnect(){
+    if(!roomCode||stopping)return;
+    if(ws&&(ws.readyState===0||ws.readyState===1))return;
+    if(!preCallShown&&!$("talkCard").classList.contains("show"))return;
+    clearTimeout(reconnectTimer);
+    connect(roomCode);
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible")kickReconnect();
+  });
+  window.addEventListener("pageshow",function(e){ if(e&&e.persisted)kickReconnect(); });
+  window.addEventListener("online",kickReconnect);
+
+  function send(o){ if(ws&&ws.readyState===1)ws.send(JSON.stringify(o)); }
+
+  function leave(){
+    stopping=true;gen++;             // 作废当前代次，任何迟到回调都不再生效
+    send({t:"hangup"});
+    sendEnabled=false;stopMic();
+    $("talkCard").classList.remove("show");
+    document.body.classList.remove("on-call");
+    $("joinCard").style.display="";
+    $("crew").innerHTML="";
+    floor=null;classTalking=false;paintPtt();
+    setState("已挂断","");
+    if(ws){try{ws.close();}catch(e){}ws=null;}
+    clearTimeout(reconnectTimer);clearInterval(pingTimer);clearInterval(watchdogTimer);roomCode="";
+    lastPongAt=0;resetRemoteCam();
+    paintRoomLink();
+  }
+
+  /* ---------------- 交互 ---------------- */
+  var nameInput=$("nameInput");
+  try{nameInput.value=localStorage.getItem("call-teacher-name")||"";}catch(e){}
+  lastName=nameInput.value.trim();
+  nameInput.addEventListener("input",function(e){
+    lastName=e.target.value.trim().slice(0,8);
+    try{localStorage.setItem("call-teacher-name",lastName);}catch(err){}
+    if(joined&&lastName)send({t:"name",name:lastName});
+    paintNameLink();
+    touchRoom();
+  });
+
+  // 扫码直接进来的老师跳过了「填名字」，给一个随时能改的入口
+  function paintNameLink(){
+    $("nameLink").textContent=lastName?("教室里显示："+lastName+"（点这里改）"):"教室里显示的名字：未设置（点这里填写）";
+  }
+  function paintRoomLink(){
+    var el=$("roomLink"); if(!el)return;
+    el.textContent=roomCode?("换教室（"+roomCode+"）"):"换一个教室";
+  }
+
+  // 第一次接通后，教老师把入口留在手机上（微信浮窗 / 添加到主屏幕），以后一键进
+  function showKeepTip(){
+    try{ if(localStorage.getItem(LS_TIP))return; }catch(e){}
+    var standalone=false;
+    try{ standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true; }catch(e){}
+    if(standalone)return;
+    var t=$("keepTipText"); if(!t)return;
+    t.innerHTML=inWeChat
+      ? '想下次免扫码：点右上角「<b>···</b>」→「<b>浮窗</b>」。之后从微信首页右滑点「浮窗」，点开就回到这间教室。'
+      : '想下次免扫码：点浏览器右上角菜单 →「<b>添加到主屏幕</b>」。桌面会多一个「远程呼叫」图标，点开直接进这间教室。';
+    $("keepTip").classList.add("show");
+  }
+  $("keepTipClose").addEventListener("click",function(){
+    try{ localStorage.setItem(LS_TIP,"1"); }catch(e){}
+    $("keepTip").classList.remove("show");
+  });
+  $("nameLink").addEventListener("click",function(){
+    var v=window.prompt("教室里显示的名字（例如 王老师，最多 8 个字）",lastName||"");
+    if(v===null)return;
+    v=v.trim().slice(0,8);
+    lastName=v;
+    try{localStorage.setItem("call-teacher-name",v);}catch(e){}
+    nameInput.value=v;
+    if(joined&&v)send({t:"name",name:v});
+    paintNameLink();
+    touchRoom();
+    toast(v?("教室里会显示："+v):"已清空名字，教室端显示为「老师」");
+  });
+  paintNameLink();
+
+  // 换到别的教室：清掉记忆，回到输入房间码这一步
+  $("roomLink").addEventListener("click",function(){
+    if(!window.confirm("要换到别的教室吗？换了之后需要重新扫一次码，或输入新的房间码。"))return;
+    stopping=true;
+    clearTimeout(reconnectTimer);clearInterval(pingTimer);
+    sendEnabled=false;stopMic();
+    if(ws){try{ws.close();}catch(e){}ws=null;}
+    joined=false;roomCode="";accepted=false;floor=null;classTalking=false;
+    clearRoom();
+    $("talkCard").classList.remove("show");
+    document.body.classList.remove("on-call");
+    $("joinCard").style.display="";
+    $("codeInput").value="";$("crew").innerHTML="";
+    $("joinBtn").textContent="连接教室大屏";
+    paintRoomLink();paintNameLink();
+    setState("请输入 6 位房间码","");
+    history.replaceState(null,"",location.pathname+(location.search?location.search.replace(/[?&]code=[^&]*/g,""):""));
+  });
+
+  $("codeInput").addEventListener("input",function(e){
+    var v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+    e.target.value=v;
+    if(v.length===6){setState("准备连接","");}
+    else{setState("还需 "+(6-v.length)+" 位","");}
+  });
+  $("joinBtn").addEventListener("click",function(){
+    var code=$("codeInput").value.trim().toUpperCase();
+    if(code.length!==6){toast("请输入 6 位房间码");return;}
+    initAudio();
+    connect(code);
+  });
+  $("stayBtn").addEventListener("click",function(){
+    toast("房间码显示在教室大屏右上角「呼叫」里");
+  });
+
+  function pttStart(e){
+    e.preventDefault();
+    if(!joined)return;
+    if(classTalking){
+      toast("学生正在回话，请稍等");
+      if(navigator.vibrate)navigator.vibrate([10,45,10]);
+      return;
+    }
+    var o=holderOther();
+    if(o){
+      toast((o.name||"其他老师")+" 正在说话，请等他松手");
+      if(navigator.vibrate)navigator.vibrate([10,45,10]);
+      return;
+    }
+    if(!ac)initAudio();
+    if(ac&&ac.state==="suspended")ac.resume();
+    // 自动接通时如果麦克风没批下来，老师第一次按住说话再补一次申请
+    if(!stream&&canMic()){
+      startMic().catch(function(){ toast("还没拿到麦克风权限，请点「允许」后再按住说话"); });
+    }
+    pttHeld=true;talking=true;sendEnabled=true;
+    $("pttBtn").classList.add("live");
+    $("pttMain").textContent="正在说话";
+    $("pttSub").textContent="松手结束";
+    $("wave").classList.add("live");
+    send({t:"talk",on:true});
+    if(navigator.vibrate)navigator.vibrate(12);
+  }
+  function pttEnd(e){
+    if(e)e.preventDefault();
+    if(!pttHeld)return;
+    pttHeld=false;talking=false;sendEnabled=false;
+    $("pttBtn").classList.remove("live");
+    $("wave").classList.remove("live");
+    send({t:"talk",on:false});
+    paintPtt();
+  }
+  var btn=$("pttBtn");
+  btn.addEventListener("touchstart",pttStart,{passive:false});
+  btn.addEventListener("touchend",pttEnd);
+  btn.addEventListener("touchcancel",pttEnd);
+  btn.addEventListener("mousedown",pttStart);
+  btn.addEventListener("mouseup",pttEnd);
+  btn.addEventListener("mouseleave",function(){if(pttHeld)pttEnd();});
+  $("hangBtn").addEventListener("click",leave);
+
+  // 扫码进来时房间码就在链接里，直接接通；
+  // 链接里没有码时，用上次记住的教室直接续接——扫过一次就不用再扫
+  var q=new URLSearchParams(location.search);
+  var rawCode=q.get("code")||"";
+  var pre=rawCode.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+  var codeValid=pre.length===6&&pre.split("").every(function(ch){return ROOM_CHARS.indexOf(ch)>=0;});
+  if(rawCode&&!codeValid){
+    // 链接带了房间码但非法：不要静默回退到上一次的教室，否则会进错房间
+    pre="";
+    setState("二维码房间码无效，请重新扫码","bad");
+    $("roomLink").textContent="扫码无效 · 请重新扫码";
+  }
+  var auto=q.get("auto")!=="0";
+  var forget=q.get("forget")==="1";
+  if(forget)clearRoom();
+  var saved=forget?null:loadRoom();
+  var resumed=false;
+  if(saved&&saved.name&&!lastName){
+    lastName=saved.name;
+    nameInput.value=saved.name;
+    try{localStorage.setItem("call-teacher-name",lastName);}catch(e){}
+    paintNameLink();
+  }
+  var badQr=!!rawCode&&!codeValid;   // 二维码带码但非法：锁定错误态，禁止任何自动续接
+  if(!pre&&saved&&!badQr){ pre=saved.code; resumed=true; }
+  paintRoomLink();
+  if(pre){
+    $("codeInput").value=pre;
+    if(auto&&inWeChat&&!canMic()){
+      // 微信内置浏览器拿不到麦克风，先讲清楚怎么换浏览器，别让老师对着「没声音」发呆
+      showWxTip();
+      setState("请点右上角「···」用浏览器打开","warn");
+      $("joinBtn").textContent="仍然试试";
+    }else if(auto){
+      setState(resumed?"正在接回上次的教室…":"正在接通教室大屏…","warn");
+      $("joinBtn").textContent="继续呼叫";
+      preCall();
+      setTimeout(function(){ if(!joined){ initAudio(); connect(pre); } },resumed?120:380);
+    }else{
+      setState(resumed?("上次的教室 "+pre+"，点下面继续"):"已带入房间码，点下面连接","");
+      $("joinBtn").textContent=resumed?"继续呼叫":"连接教室大屏";
+    }
+  } else if(!badQr) setState("请输入 6 位房间码","");
+
+  /* ───── 文字消息 ─────
+     不用按住说话也能叫到人：一句「来办公室一趟」直接弹在教室大屏上。
+     走同一条 WebSocket，不额外建连；不占麦位，不影响别人打电话。
+     发出去的每一句都留在输入框下面，老师能看清「送达」还是「暂存」。 */
+  var QUICK_MSG=["来办公室一趟","交作业","全班安静","请回座位","下课后来找我","注意听讲"];
+  var msgInput=$("msgInput"), sentLog=$("sentLog"), sentItems=[];
+  QUICK_MSG.forEach(function(q){
+    var b=document.createElement("button");
+    b.type="button";b.textContent=q;
+    b.addEventListener("click",function(){sendText(q);});
+    $("msgChips").appendChild(b);
+  });
+  function paintSent(){
+    var last=sentItems.slice(-3);
+    sentLog.innerHTML=last.map(function(it){
+      var mark=it.state==="ok"?"✓ 已显示":(it.state==="wait"?"⏳ 已暂存":(it.state==="err"?"✕ 没发出去":"… 发送中"));
+      var cls=it.state==="ok"?"ok":(it.state==="wait"?"wait":(it.state==="err"?"err":""));
+      return '<div class="si '+cls+'"><i>'+mark+'</i><b>'+esc(it.text)+'</b></div>';
+    }).join("");
+    sentLog.scrollTop=sentLog.scrollHeight;
+  }
+  function lastItem(t){
+    for(var i=sentItems.length-1;i>=0;i--){
+      if(!t||sentItems[i].text===t)return sentItems[i];
+    }
+    return null;
+  }
+  function setSentState(t,state){
+    var it=lastItem(t); if(!it)return;
+    it.state=state;paintSent();
+  }
+  function sendText(t){
+    t=String(t||"").replace(/\s+/g," ").trim();
+    if(!t)return;
+    if(t.length>50)t=t.slice(0,50);
+    if(!ws||ws.readyState!==1){
+      toast("还没连上教室，稍等一下再发");
+      sentItems.push({text:t,state:"err"});paintSent();
+      return;
+    }
+    send({t:"text",text:t});
+    msgInput.value="";
+    sentItems.push({text:t,state:"sending",ts:Date.now()});
+    if(sentItems.length>8)sentItems=sentItems.slice(-8);
+    paintSent();
+  }
+  $("msgSend").addEventListener("click",function(){sendText(msgInput.value);});
+  msgInput.addEventListener("keydown",function(e){
+    if(e.key==="Enter"){e.preventDefault();sendText(msgInput.value);}
+  });
+})();
+</script>
+
+<script>
+/* 摄像头实时预览：权限申请 / 设备选择 / 异常提示 / 关闭释放，全部本地处理 */
+(function(){
+  "use strict";
+  var $=function(id){return document.getElementById(id);};
+  var video=$("camVideo"),card=$("camCard"),stage=$("camStage"),empty=$("camEmpty"),
+      badge=$("camBadge"),state=$("camState"),msg=$("camMsg"),sel=$("camDevice");
+  var stream=null,activeId="";
+
+  function say(text,kind){ msg.textContent=text; msg.className="cam-msg"+(kind?" "+kind:""); }
+  function setState(text,live){
+    state.textContent=text; badge.textContent=text;
+    badge.className="cam-badge"+(live?" live":"");
+  }
+  function secure(){
+    return !!(window.isSecureContext||location.protocol==="https:"||
+      location.hostname==="localhost"||location.hostname==="127.0.0.1");
+  }
+  function supported(){ return !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia); }
+  function stop(){
+    if(stream){ try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){} stream=null; }
+    try{ video.srcObject=null; }catch(e){}
+    activeId="";
+    setState("已关闭",false);
+    empty.style.display="";
+    $("camStart").disabled=false; $("camStop").disabled=true;
+    say("摄像头已关闭，设备资源已释放。");
+  }
+  function errText(e){
+    var n=(e&&e.name)||"";
+    if(n==="NotAllowedError"||n==="PermissionDeniedError")
+      return "未获得摄像头权限：请点浏览器地址栏的摄像头图标选「允许」，再点开启。";
+    if(n==="NotFoundError"||n==="DevicesNotFoundError")
+      return "没有检测到摄像头：请确认设备已连接，或从手机浏览器（非微信内置）打开本页。";
+    if(n==="NotReadableError"||n==="TrackStartError")
+      return "摄像头被其他程序占用（相机 / 会议软件等），关闭后再试。";
+    if(n==="OverconstrainedError")
+      return "所选设备不支持当前画质参数，正在尝试默认设备。";
+    if(n==="SecurityError")
+      return "浏览器出于安全策略拒绝访问摄像头，请确认使用 HTTPS 链接。";
+    return "摄像头开启失败："+((e&&e.message)||"未知原因");
+  }
+  function refreshDevices(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return;
+    navigator.mediaDevices.enumerateDevices().then(function(list){
+      var vs=list.filter(function(d){return d.kind==="videoinput";}),cur=sel.value;
+      sel.innerHTML="";
+      var o=document.createElement("option");o.value="";o.textContent="默认摄像头";
+      sel.appendChild(o);
+      vs.forEach(function(d,i){
+        var op=document.createElement("option");op.value=d.deviceId;
+        op.textContent=d.label||("摄像头 "+(i+1));
+        sel.appendChild(op);
+      });
+      if(cur&&vs.some(function(d){return d.deviceId===cur;}))sel.value=cur;
+    }).catch(function(){});
+  }
+  function start(deviceId){
+    if(!secure()){ say("当前不是安全环境，浏览器禁止使用摄像头。请改用扫码得到的 HTTPS 链接打开。","bad"); return; }
+    if(!supported()){ say("这个浏览器不支持摄像头预览，请用 Chrome / Edge / Safari 打开。","bad"); return; }
+    if(stream)stop();
+    var constraints={audio:false,video:deviceId
+      ?{deviceId:{exact:deviceId},width:{ideal:1280},height:{ideal:720}}
+      :{facingMode:"environment",width:{ideal:1280},height:{ideal:720}}};
+    setState("正在请求权限…",false);
+    navigator.mediaDevices.getUserMedia(constraints).then(function(s){
+      stream=s;
+      try{ video.srcObject=s; }catch(e){ try{video.src=URL.createObjectURL(s);}catch(_e){} }
+      var tr=s.getVideoTracks()[0];
+      if(tr){
+        activeId=(tr.getSettings&&tr.getSettings().deviceId)||"";
+        stage.classList.toggle("mirror",/前置|front|user/i.test(tr.label||""));
+        tr.addEventListener("ended",function(){ stop(); say("摄像头已被系统断开，资源已释放。","warn"); });
+      }
+      setState("预览中",true);
+      empty.style.display="none";
+      $("camStart").disabled=true; $("camStop").disabled=false;
+      say("画面只在本机预览，不录制、不上传；关闭页面会自动释放摄像头。");
+      refreshDevices();
+    }).catch(function(e){
+      setState("未开启",false);
+      say(errText(e),"bad");
+      if(e&&e.name==="OverconstrainedError"&&deviceId)start("");
+    });
+  }
+  $("camStart").addEventListener("click",function(){ start(sel.value||""); });
+  $("camStop").addEventListener("click",stop);
+  $("camSwitch").addEventListener("click",function(){
+    if(!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices){
+      say("当前浏览器不能枚举摄像头设备。","bad");return;
+    }
+    navigator.mediaDevices.enumerateDevices().then(function(list){
+      var vs=list.filter(function(d){return d.kind==="videoinput";});
+      if(vs.length<2){ say("只检测到 1 个摄像头，无需切换。","warn"); return; }
+      var i=-1; vs.forEach(function(d,k){ if(d.deviceId===activeId)i=k; });
+      var next=vs[(i+1)%vs.length];
+      sel.value=next.deviceId;
+      start(next.deviceId);
+    }).catch(function(){ say("读取摄像头列表失败。","bad"); });
+  });
+  sel.addEventListener("change",function(){ if(stream)start(sel.value||""); });
+  $("camToggle").addEventListener("click",function(){
+    var c=card.classList.toggle("collapsed");
+    $("camToggle").textContent=c?"展开":"收起";
+  });
+  document.addEventListener("visibilitychange",function(){ if(document.hidden&&stream)stop(); });
+  window.addEventListener("pagehide",stop);
+  window.addEventListener("beforeunload",stop);
+  if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener)
+    navigator.mediaDevices.addEventListener("devicechange",refreshDevices);
+  refreshDevices();
+  if(!secure())say("当前非 HTTPS：手机浏览器会禁止摄像头，请改用扫码链接打开。","warn");
+})();
+</script>
+</body>
+</html>
