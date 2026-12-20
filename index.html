@@ -645,6 +645,10 @@ window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG;
     }
     code=normalized;
     roomCode=code;
+    /* 关键：从"换教室/挂断/房间校验失败"状态重新发起连接时必须清掉 stopping。
+       否则 onmessage 里 __cam__ 帧会被 `if(stopping)return` 全部丢弃，
+       表现就是"重连上了但教室摄像头一直离线"。 */
+    stopping=false;
     paintRoomLink();
     /* 关掉上一代连接：重连时若旧连接还在，两个 socket 会互相抢麦、重复播放、回调打架 */
     var myGen=++gen;
@@ -722,6 +726,14 @@ window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG;
         if(m.code&&roomCode&&String(m.code).toUpperCase()!==roomCode)return;
         resetRemoteCam();
         $("remoteMsg").textContent="教室端已关闭实时画面推流。";
+        return;
+      }
+      if(m.t==="__cam_on__"){
+        /* 教室端重连/重开推流后主动宣告在线：先把"离线"角标切到等待画面，
+           紧接着的 __cam__ 帧会把它变成"实时"；中转不转发这条也不影响帧自动纠正。 */
+        if(!roomCode||stopping||roomMismatch)return;
+        if(m.code&&String(m.code).toUpperCase()!==roomCode)return;
+        $("remoteMsg").textContent="教室端已开启实时画面推流，正在接收…";
         return;
       }
       if(m.t==="welcome"){
@@ -1071,7 +1083,9 @@ window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG;
       setState(resumed?"正在接回上次的教室…":"正在接通教室大屏…","warn");
       $("joinBtn").textContent="继续呼叫";
       preCall();
-      setTimeout(function(){ if(!joined){ initAudio(); connect(pre); } },resumed?120:380);
+      /* 自动续接期间老师可能已经点了"换教室"：stopping/roomMismatch 时必须放弃这次延时连接，
+         否则会把刚退出的旧教室又连回来。 */
+      setTimeout(function(){ if(!joined&&!stopping&&!roomMismatch){ initAudio(); connect(pre); } },resumed?120:380);
     }else{
       setState(resumed?("上次的教室 "+pre+"，点下面继续"):"已带入房间码，点下面连接","");
       $("joinBtn").textContent=resumed?"继续呼叫":"连接教室大屏";
@@ -1153,6 +1167,8 @@ window.CLASSBOARD_CALL=window.CLASSBOARD_CONFIG;
   function stop(){
     if(stream){ try{stream.getTracks().forEach(function(t){t.stop();});}catch(e){} stream=null; }
     try{ video.srcObject=null; }catch(e){}
+    /* 清掉 createObjectURL 兜底留下的引用，避免重开时拿到旧画面/泄漏资源 */
+    try{ if(video.src&&video.src.indexOf("blob:")===0){URL.revokeObjectURL(video.src);video.removeAttribute("src");} }catch(e){}
     activeId="";
     setState("已关闭",false);
     empty.style.display="";
